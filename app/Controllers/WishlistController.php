@@ -7,7 +7,7 @@ use App\Models\WishlistModel;
 
 class WishlistController extends BaseController
 {
-    public function add($productId)
+    public function toggleadd($productId)
     {
         $productId    = (int) $productId;
         $productModel = new ProductModel();
@@ -95,6 +95,26 @@ class WishlistController extends BaseController
         ]);
     }
 
+    public function toggleremove($productId)
+    {
+        $productId = (int) $productId;
+
+        if (session()->get('users_id')) {
+            $wishlistModel = new WishlistModel();
+            $wishlistModel
+                ->where('wishlist_userid', session()->get('users_id'))
+                ->where('wishlist_productid', $productId)
+                ->delete();
+        } else {
+            $guestWishlist = array_map('intval', session()->get('guest_wishlist') ?? []);
+            $guestWishlist = array_values(array_diff($guestWishlist, [$productId]));
+            session()->set('guest_wishlist', $guestWishlist);
+        }
+
+        return redirect()->to('/')->with('success', 'Product removed from your wishlist.');
+        // return redirect()->back()->with('success', 'Product removed from your wishlist.');
+    }
+
     public function remove($productId)
     {
         $productId = (int) $productId;
@@ -111,7 +131,14 @@ class WishlistController extends BaseController
             session()->set('guest_wishlist', $guestWishlist);
         }
 
-        return redirect()->to('/wishlist')->with('success', 'Product removed from your wishlist.');
-        // return redirect()->back()->with('success', 'Product removed from your wishlist.');
+        // return redirect()->to('wishlist')->with('success', 'Product removed from your wishlist.');
+        return redirect()->back()->with('success', 'Product removed from your wishlist.');
     }
+
+    
 }
+
+
+
+
+

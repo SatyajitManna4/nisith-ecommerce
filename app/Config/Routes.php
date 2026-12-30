@@ -17,6 +17,9 @@ $routes->post('login', 'Auth::verify');
 $routes->post('logout', 'Auth::logout');
 
 // Wishlist
-$routes->post('wishlist/add/(:num)', 'WishlistController::add/$1');
+$routes->post('wishlist/add/(:num)', 'WishlistController::toggleadd/$1');
 $routes->get('wishlist', 'WishlistController::index');
+// this for remove product from wishlist page when user in product page
+$routes->post('wishlist/toggleremove/(:num)', 'WishlistController::toggleremove/$1');
+// this for remove product from wishlist page when user in wishlist page
 $routes->post('wishlist/remove/(:num)', 'WishlistController::remove/$1');
