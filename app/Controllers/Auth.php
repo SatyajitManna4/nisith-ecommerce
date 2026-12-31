@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\CartModel;
 use App\Models\UserModel;
 use App\Models\WishlistModel;
 
@@ -78,6 +79,7 @@ class Auth extends BaseController
         ]);
 
         $this->mergeGuestWishlist($userId);
+        $this->mergeGuestCart($userId);
 
         return redirect()->to('/')->with('success', 'Account registered successfully.');
     }
@@ -135,6 +137,7 @@ class Auth extends BaseController
         ]);
 
         $this->mergeGuestWishlist($user['users_id']);
+        $this->mergeGuestCart($user['users_id']);
 
         return redirect()->to('/')->with('success', 'Logged in successfully.');
     }
@@ -165,6 +168,48 @@ class Auth extends BaseController
         }
 
         session()->remove('guest_wishlist');
+    }
+
+    private function mergeGuestCart($userId)
+    {
+        $guestCart = session()->get('guest_cart') ?? [];
+
+        if (empty($guestCart)) {
+            return;
+        }
+
+        $cartModel = new CartModel();
+
+        foreach ($guestCart as $item) {
+            $productId = (int) ($item['product_id'] ?? 0);
+            $size      = $item['size'] ?? '';
+            $quantity  = max(1, (int) ($item['quantity'] ?? 1));
+
+            if ($productId <= 0) {
+                continue;
+            }
+
+            $existing = $cartModel->where([
+                'carts_userid'    => $userId,
+                'carts_productid' => $productId,
+                'carts_size'      => $size,
+            ])->first();
+
+            if ($existing) {
+                $cartModel->update($existing['carts_id'], [
+                    'carts_quantity' => (int) $existing['carts_quantity'] + $quantity,
+                ]);
+            } else {
+                $cartModel->insert([
+                    'carts_userid'    => $userId,
+                    'carts_productid' => $productId,
+                    'carts_size'      => $size,
+                    'carts_quantity'  => $quantity,
+                ]);
+            }
+        }
+
+        session()->remove('guest_cart');
     }
 
     public function logout()

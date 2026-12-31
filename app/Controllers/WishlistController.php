@@ -137,8 +137,3 @@ class WishlistController extends BaseController
 
     
 }
-
-
-
-
-
