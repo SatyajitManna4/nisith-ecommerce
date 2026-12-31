@@ -29,5 +29,5 @@ $routes->post('wishlist/remove/(:num)', 'WishlistController::remove/$1');
 // Cart
 $routes->get('cart', 'CartController::index');
 $routes->post('cart/add/(:num)', 'CartController::add/$1');
-// $routes->post('cart/remove/(:segment)', 'CartController::remove/$1');
-// $routes->post('cart/update/(:segment)', 'CartController::update/$1');
+$routes->post('cart/remove/(:segment)', 'CartController::remove/$1');
+$routes->post('cart/update/(:segment)', 'CartController::update/$1');
