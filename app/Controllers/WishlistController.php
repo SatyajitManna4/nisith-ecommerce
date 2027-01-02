@@ -9,20 +9,26 @@ class WishlistController extends BaseController
 {
     public function toggleadd($productId)
     {
-        $productId    = (int) $productId;
-        $productModel = new ProductModel();
-        $product      = $productModel->find($productId);
+        $productId = (int) $productId;
 
-        if (! $product) {
+        $productModel = new ProductModel();
+        $product = $productModel->find($productId);
+
+        if (!$product) {
             if ($this->request->isAJAX()) {
-                return $this->response->setJSON(['status' => 'error', 'message' => 'Product not found.']);
+                return $this->response->setJSON([
+                    'success'  => false,
+                    'message'  => 'Product not found.',
+                    'csrfHash' => csrf_hash()
+                ]);
             }
+
             return redirect()->back()->with('error', 'Product not found.');
         }
 
         if (session()->get('users_id')) {
+            $userId = session()->get('users_id');
             $wishlistModel = new WishlistModel();
-            $userId        = session()->get('users_id');
 
             $exists = $wishlistModel
                 ->where('wishlist_userid', $userId)
@@ -30,43 +36,61 @@ class WishlistController extends BaseController
                 ->first();
 
             if ($exists) {
+                $count = (new WishlistModel())
+                    ->where('wishlist_userid', $userId)
+                    ->countAllResults();
+
                 if ($this->request->isAJAX()) {
-                    $count = $wishlistModel->where('wishlist_userid', $userId)->countAllResults();
-                    return $this->response->setJSON(['status' => 'info', 'message' => 'Already in wishlist.', 'count' => $count]);
+                    return $this->response->setJSON([
+                        'success'  => true,
+                        'message'  => 'Already in wishlist.',
+                        'count'    => $count,
+                        'csrfHash' => csrf_hash()
+                    ]);
                 }
+
                 return redirect()->back()->with('info', 'Product is already in your wishlist.');
             }
 
-            $wishlistModel->insert([
+            (new WishlistModel())->insert([
                 'wishlist_userid'    => $userId,
-                'wishlist_productid' => $productId,
+                'wishlist_productid' => $productId
             ]);
 
-            $count = $wishlistModel->where('wishlist_userid', $userId)->countAllResults();
+            $count = (new WishlistModel())
+                ->where('wishlist_userid', $userId)
+                ->countAllResults();
         } else {
             $guestWishlist = array_map('intval', session()->get('guest_wishlist') ?? []);
 
             if (in_array($productId, $guestWishlist, true)) {
                 if ($this->request->isAJAX()) {
-                    return $this->response->setJSON(['status' => 'info', 'message' => 'Already in wishlist.', 'count' => count($guestWishlist)]);
+                    return $this->response->setJSON([
+                        'success'  => true,
+                        'message'  => 'Already in wishlist.',
+                        'count'    => count($guestWishlist),
+                        'csrfHash' => csrf_hash()
+                    ]);
                 }
+
                 return redirect()->back()->with('info', 'Product is already in your wishlist.');
             }
 
             $guestWishlist[] = $productId;
             session()->set('guest_wishlist', $guestWishlist);
+
             $count = count($guestWishlist);
         }
 
         if ($this->request->isAJAX()) {
             return $this->response->setJSON([
-                'status'  => 'success',
-                'message' => 'Product added to the wishlist.',
-                'count'   => $count,
+                'success'  => true,
+                'message'  => 'Product added to the wishlist.',
+                'count'    => $count,
+                'csrfHash' => csrf_hash()
             ]);
         }
 
-        // return redirect()->back()->with('success', 'Product added to the wishlist.');
         return redirect()->to('/')->with('success', 'Product added to the wishlist.');
     }
 
@@ -76,6 +100,7 @@ class WishlistController extends BaseController
 
         if (session()->get('users_id')) {
             $wishlistModel = new WishlistModel();
+
             $products = $wishlistModel
                 ->select('products.*')
                 ->join('products', 'products.products_id = wishlist.wishlist_productid')
@@ -83,9 +108,13 @@ class WishlistController extends BaseController
                 ->findAll();
         } else {
             $guestWishlist = array_map('intval', session()->get('guest_wishlist') ?? []);
-            if (! empty($guestWishlist)) {
+
+            if (!empty($guestWishlist)) {
                 $productModel = new ProductModel();
-                $products = $productModel->whereIn('products_id', $guestWishlist)->findAll();
+
+                $products = $productModel
+                    ->whereIn('products_id', $guestWishlist)
+                    ->findAll();
             }
         }
 
@@ -98,42 +127,60 @@ class WishlistController extends BaseController
     public function toggleremove($productId)
     {
         $productId = (int) $productId;
+        $count = $this->deleteWishlistItem($productId);
 
-        if (session()->get('users_id')) {
-            $wishlistModel = new WishlistModel();
-            $wishlistModel
-                ->where('wishlist_userid', session()->get('users_id'))
-                ->where('wishlist_productid', $productId)
-                ->delete();
-        } else {
-            $guestWishlist = array_map('intval', session()->get('guest_wishlist') ?? []);
-            $guestWishlist = array_values(array_diff($guestWishlist, [$productId]));
-            session()->set('guest_wishlist', $guestWishlist);
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON([
+                'success'  => true,
+                'message'  => 'Product removed from your wishlist.',
+                'count'    => $count,
+                'csrfHash' => csrf_hash()
+            ]);
         }
 
         return redirect()->to('/')->with('success', 'Product removed from your wishlist.');
-        // return redirect()->back()->with('success', 'Product removed from your wishlist.');
     }
 
     public function remove($productId)
     {
         $productId = (int) $productId;
+        $count = $this->deleteWishlistItem($productId);
 
-        if (session()->get('users_id')) {
-            $wishlistModel = new WishlistModel();
-            $wishlistModel
-                ->where('wishlist_userid', session()->get('users_id'))
-                ->where('wishlist_productid', $productId)
-                ->delete();
-        } else {
-            $guestWishlist = array_map('intval', session()->get('guest_wishlist') ?? []);
-            $guestWishlist = array_values(array_diff($guestWishlist, [$productId]));
-            session()->set('guest_wishlist', $guestWishlist);
+        if ($this->request->isAJAX()) {
+            return $this->response->setJSON([
+                'success'  => true,
+                'message'  => 'Product removed from your wishlist.',
+                'count'    => $count,
+                'csrfHash' => csrf_hash()
+            ]);
         }
 
-        // return redirect()->to('wishlist')->with('success', 'Product removed from your wishlist.');
         return redirect()->back()->with('success', 'Product removed from your wishlist.');
     }
 
-    
+    private function deleteWishlistItem(int $productId): int
+    {
+        $userId = session()->get('users_id');
+
+        if ($userId) {
+            (new WishlistModel())
+                ->where('wishlist_userid', $userId)
+                ->where('wishlist_productid', $productId)
+                ->delete();
+
+            return (int) (new WishlistModel())
+                ->where('wishlist_userid', $userId)
+                ->countAllResults();
+        }
+
+        $guestWishlist = array_map('intval', session()->get('guest_wishlist') ?? []);
+        $guestWishlist = array_values(array_filter(
+            $guestWishlist,
+            static fn (int $id): bool => $id !== $productId
+        ));
+
+        session()->set('guest_wishlist', $guestWishlist);
+
+        return count($guestWishlist);
+    }
 }
